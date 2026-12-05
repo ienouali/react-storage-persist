@@ -20,6 +20,7 @@ export class Storage {
   private middleware: Middleware[];
   private cleanupInterval: any | null = null;
   private syncHandler: ((event: StorageEvent) => void) | null = null;
+  private channel: BroadcastChannel | null = null;
 
   constructor(config: StorageConfig = {}) {
     this.config = this.normalizeConfig(config);
@@ -93,6 +94,7 @@ export class Storage {
 
       if (!options?.silent) {
         this.emit('set', { key, oldValue, newValue: value });
+        this.broadcast('set', key);
       }
     } catch (error) {
       this.handleError('set', key, error);
@@ -250,6 +252,10 @@ export class Storage {
       window.removeEventListener('storage', this.syncHandler);
       this.syncHandler = null;
     }
+    if (this.channel) {
+      this.channel.close();
+      this.channel = null;
+    }
     this.listeners.clear();
     this.middleware = [];
     this.log('destroyed');
@@ -392,6 +398,7 @@ export class Storage {
 
     this.log('remove', key);
     this.emit('remove', { key, oldValue });
+    this.broadcast('remove', key);
   }
 
   // afterGet unwinds in reverse so stacked transforms (e.g. compress then encrypt) invert correctly.
@@ -473,6 +480,11 @@ export class Storage {
 
   private setupSync(): void {
     if (typeof window === 'undefined') return;
+
+    if (this.engine.name === 'indexedDB') {
+      this.setupChannel();
+      return;
+    }
     // Only Web Storage fires cross-tab `storage` events.
     if (this.engine.name !== 'localStorage' && this.engine.name !== 'sessionStorage') return;
 
@@ -480,6 +492,42 @@ export class Storage {
       void this.handleExternalChange(event);
     };
     window.addEventListener('storage', this.syncHandler);
+  }
+
+  // IndexedDB has no cross-tab event, so tabs tell each other which key changed.
+  private setupChannel(): void {
+    if (typeof BroadcastChannel === 'undefined') return;
+
+    const channel = new BroadcastChannel(
+      `storage-persist:${this.config.prefix}:${this.config.suffix}`
+    );
+    // Node keeps the process alive while a channel is open; browsers have no unref.
+    (channel as { unref?: () => void }).unref?.();
+
+    channel.onmessage = (event: MessageEvent<ChannelMessage>) => {
+      void this.handleChannelMessage(event.data);
+    };
+    this.channel = channel;
+  }
+
+  private broadcast(type: ChannelMessage['type'], key: string): void {
+    this.channel?.postMessage({ type, key } satisfies ChannelMessage);
+  }
+
+  private async handleChannelMessage(message: ChannelMessage): Promise<void> {
+    if (!message || typeof message.key !== 'string') return;
+
+    if (message.type === 'remove') {
+      this.emit('remove', { key: message.key });
+      return;
+    }
+
+    const value = await this.peek(message.key);
+    if (value === null) {
+      this.emit('remove', { key: message.key });
+    } else {
+      this.emit('set', { key: message.key, newValue: value });
+    }
   }
 
   private async handleExternalChange(event: StorageEvent): Promise<void> {
@@ -522,6 +570,11 @@ export class Storage {
     if (this.isExpired(item)) return null;
     return { value: await this.runAfterGet(key, item.value) };
   }
+}
+
+interface ChannelMessage {
+  type: 'set' | 'remove';
+  key: string;
 }
 
 function isStorageItem(value: unknown): value is StorageItem {

@@ -12,7 +12,7 @@ This package also re-exports everything from [`@storage-persist/core`](https://w
 npm install @storage-persist/react@next
 ```
 
-Requires React 16.8 or newer.
+Requires React 18 or newer.
 
 ## Quick start
 
