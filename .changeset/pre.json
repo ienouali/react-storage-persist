@@ -1,4 +1,15 @@
 {
   "mode": "pre",
-  "tag": "next"
+  "tag": "next",
+  "initialVersions": {
+    "@storage-persist/core": "1.2.1",
+    "@storage-persist/react": "1.2.1",
+    "react-storage-persist": "1.2.1",
+    "@storage-persist/vue": "1.0.0"
+  },
+  "changesets": [
+    "shared-binding-layer",
+    "split-into-scoped-packages",
+    "vue-composables"
+  ]
 }

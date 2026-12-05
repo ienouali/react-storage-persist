@@ -1,6 +1,6 @@
 {
   "name": "@storage-persist/vue",
-  "version": "1.0.0",
+  "version": "2.0.0-next.0",
   "description": "Vue composables for persistent browser storage with TTL, middleware and cross-tab sync",
   "author": "ienouali",
   "license": "MIT",
