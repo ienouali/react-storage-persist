@@ -61,7 +61,7 @@
     "@storage-persist/react": "workspace:^"
   },
   "peerDependencies": {
-    "react": ">=16.8.0"
+    "react": ">=18.0.0"
   },
   "engines": {
     "node": ">=18.0.0"

@@ -59,3 +59,5 @@ export const setMany = (items: BatchSetItems, options?: StorageOptions): Promise
 export const removeMany = (keys: string[]): Promise<void> => getDefaultStorage().removeMany(keys);
 
 export { Storage } from './storage';
+export { getStorageBinding } from './binding';
+export type { StorageBinding, BindingSnapshot, BindingStatus } from './binding';

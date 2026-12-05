@@ -59,6 +59,23 @@ const theme = await get('theme', 'light');
 | `use(middleware)` | Add middleware |
 | `destroy()` | Remove listeners and timers |
 
+### Bindings for framework adapters
+
+`getStorageBinding(storage, key)` returns a shared, subscribable view of one key. It loads the value once, keeps writes made during that load, and follows changes from any source (including other tabs). The React hooks are built on it.
+
+```ts
+import { createStorage, getStorageBinding } from '@storage-persist/core';
+
+const binding = getStorageBinding<string>(createStorage(), 'theme');
+
+const unsubscribe = binding.subscribe(() => {
+  const { status, hasValue, value } = binding.getSnapshot();
+  console.log(status, hasValue ? value : 'not set');
+});
+
+await binding.set('dark');
+```
+
 ## Middleware
 
 ```ts
@@ -82,7 +99,7 @@ Available: `encryptionMiddleware`, `compressionMiddleware`, `validationMiddlewar
 |---|---|---|
 | `localStorage` | Yes | Yes |
 | `sessionStorage` | Until the tab closes | No (data is per tab) |
-| `indexedDB` | Yes | Not yet |
+| `indexedDB` | Yes | Yes (`BroadcastChannel`) |
 | `memory` | No | No |
 
 When the chosen engine isn't available (private mode, SSR), the first available `fallback` is used.
