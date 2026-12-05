@@ -42,6 +42,7 @@ export default defineConfig({
       },
       { find: '@storage-persist/core', replacement: resolve(__dirname, 'packages/core/src/index.ts') },
       { find: '@storage-persist/react', replacement: resolve(__dirname, 'packages/react/src/index.ts') },
+      { find: '@storage-persist/vue', replacement: resolve(__dirname, 'packages/vue/src/index.ts') },
     ],
   },
 });

@@ -6,7 +6,8 @@
     "paths": {
       "@storage-persist/core": ["packages/core/src/index.ts"],
       "@storage-persist/core/middleware": ["packages/core/src/middleware/index.ts"],
-      "@storage-persist/react": ["packages/react/src/index.ts"]
+      "@storage-persist/react": ["packages/react/src/index.ts"],
+      "@storage-persist/vue": ["packages/vue/src/index.ts"]
     }
   },
   "include": ["packages/*/src"]

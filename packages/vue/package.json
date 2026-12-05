@@ -1,7 +1,68 @@
 {
   "name": "@storage-persist/vue",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Vue composables for persistent browser storage (work in progress)",
-  "license": "MIT"
+  "version": "1.0.0",
+  "description": "Vue composables for persistent browser storage with TTL, middleware and cross-tab sync",
+  "author": "ienouali",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ienouali/react-storage-persist.git",
+    "directory": "packages/vue"
+  },
+  "bugs": {
+    "url": "https://github.com/ienouali/react-storage-persist/issues"
+  },
+  "homepage": "https://github.com/ienouali/react-storage-persist#readme",
+  "keywords": [
+    "vue",
+    "vue3",
+    "composables",
+    "storage",
+    "localstorage",
+    "indexeddb",
+    "persistence",
+    "persistent-state",
+    "typescript"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "import": "./dist/middleware.mjs",
+      "require": "./dist/middleware.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@storage-persist/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "vue": ">=3.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "vue": "^3.5.47"
+  }
 }

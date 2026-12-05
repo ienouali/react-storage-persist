@@ -14,7 +14,7 @@ Persistent browser storage with one async API over localStorage, sessionStorage,
 |---|---|
 | [`@storage-persist/core`](packages/core) | Storage engines, TTL, middleware, events. No framework needed. |
 | [`@storage-persist/react`](packages/react) | React hooks and `StorageProvider`. Re-exports core, so one install is enough. |
-| `@storage-persist/vue` | Vue composables. In progress. |
+| [`@storage-persist/vue`](packages/vue) | Vue 3 composables and plugin. Re-exports core. |
 | [`react-storage-persist`](packages/react-storage-persist) | The old name. Re-exports the new packages so existing apps keep working. |
 
 ## Quick start
@@ -40,6 +40,20 @@ function ThemeToggle() {
 ```
 
 The value is saved to localStorage and stays in sync across tabs. See the [React package README](packages/react) for all hooks and `StorageProvider`.
+
+### Vue
+
+```bash
+npm install @storage-persist/vue@next
+```
+
+```ts
+import { useStorage } from '@storage-persist/vue';
+
+const theme = useStorage('theme', 'light'); // a ref, works with v-model
+```
+
+See the [Vue package README](packages/vue) for all composables and the plugin.
 
 ### Any framework, or none
 
@@ -114,7 +128,7 @@ pnpm install
 packages/
   core/                   @storage-persist/core
   react/                  @storage-persist/react
-  vue/                    @storage-persist/vue (in progress)
+  vue/                    @storage-persist/vue
   react-storage-persist/  compatibility package
 examples/
   react-demo/
