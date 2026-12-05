@@ -1,7 +1,7 @@
 ---
 "@storage-persist/core": minor
 "@storage-persist/react": major
-"react-storage-persist": minor
+"react-storage-persist": major
 ---
 
 Add `getStorageBinding(storage, key)`, a shared subscribable view of one key that framework adapters build on. IndexedDB storage now syncs across tabs through `BroadcastChannel`.

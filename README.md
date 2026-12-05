@@ -87,7 +87,7 @@ The API is the same. Replace the package name in your imports:
 | `react-storage-persist/core` | `@storage-persist/core` |
 | `react-storage-persist/middleware` | `@storage-persist/react/middleware` |
 
-You don't have to migrate right away: `react-storage-persist` keeps working and re-exports the new packages.
+You don't have to migrate right away: `react-storage-persist@2` re-exports the new packages. v2 requires React 18 or newer, so apps on React 16 or 17 should stay on 1.x.
 
 ## Development
 

@@ -2,7 +2,7 @@
 
 **This package has moved to [`@storage-persist/react`](https://www.npmjs.com/package/@storage-persist/react).**
 
-Starting with 1.3, `react-storage-persist` re-exports `@storage-persist/react` and `@storage-persist/core`, so your existing imports (including `/core`, `/react` and `/middleware`) keep working.
+Starting with 2.0, `react-storage-persist` re-exports `@storage-persist/react` and `@storage-persist/core`, so your existing imports (including `/core`, `/react` and `/middleware`) keep working. 2.0 requires React 18 or newer. On React 16 or 17, stay on 1.x.
 
 ## Migrate
 
