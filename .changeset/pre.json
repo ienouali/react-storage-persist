@@ -10,6 +10,7 @@
   "changesets": [
     "shared-binding-layer",
     "split-into-scoped-packages",
-    "vue-composables"
+    "vue-composables",
+    "vue-deep-changes"
   ]
 }
