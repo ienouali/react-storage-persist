@@ -46,19 +46,37 @@ Assigning the ref saves the value. Every ref, component and tab using the same k
 const draft = useStorage(() => `draft:${postId.value}`, '');
 ```
 
-`options` accepts `ttl` (seconds) and `silent`.
+`options` accepts `ttl` (seconds), `silent` and `deep` (see below).
 
 Composables clean up when their component unmounts or their `effectScope` stops, so they work in Pinia stores too.
 
 ### Objects and arrays
 
-Assign a new value to save it. Mutating in place is not saved:
+Change them in place or assign a new value: both are saved.
 
 ```ts
 const user = useStorage('user', { name: '', tags: [] as string[] });
 
-user.value = { ...user.value, name: 'Alice' }; // saved
-user.value.name = 'Alice'; // not saved
+user.value.name = 'Alice'; // saved
+user.value.tags.push('admin'); // saved
+user.value = { name: 'Bob', tags: [] }; // saved
+```
+
+```vue
+<input v-model="user.name" />
+```
+
+- Assigning `.value` saves right away. Changes inside the value are saved together once per tick, so several changes in a row make one write.
+- Each ref holds its own copy. Other refs, components and tabs get the change when it is saved.
+- Plain objects, arrays, `Date`, `Map` and `Set` are supported.
+
+For a very large value that you only ever replace, pass `{ deep: false }`. The ref then skips
+deep tracking and only assigning `.value` saves. Don't change that value in place: it is the
+shared stored object.
+
+```ts
+const log = useStorage('log', [] as Entry[], { deep: false });
+log.value = [...log.value, entry]; // saved
 ```
 
 ## Configure storage for your app

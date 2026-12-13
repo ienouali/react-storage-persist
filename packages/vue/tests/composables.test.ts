@@ -134,7 +134,10 @@ describe('useStorageState', () => {
   it('reports loading, then the value', async () => {
     const storage = memoryStorage();
     await storage.set('user', { name: 'alice' });
-    const { result } = mount(() => useStorageState('user', null as { name: string } | null), storage);
+    const { result } = mount(
+      () => useStorageState('user', null as { name: string } | null),
+      storage
+    );
 
     expect(result.loading.value).toBe(true);
     await flush();
@@ -181,7 +184,10 @@ describe('useStorageEvent', () => {
   it('receives events for its key until unmount', async () => {
     const storage = memoryStorage();
     const events: StorageChangeEvent[] = [];
-    const { unmount } = mount(() => useStorageEvent('user', (event) => events.push(event)), storage);
+    const { unmount } = mount(
+      () => useStorageEvent('user', (event) => events.push(event)),
+      storage
+    );
 
     await storage.set('user', 'bob');
     await storage.set('other', 'x');
@@ -237,5 +243,162 @@ describe('StoragePersist plugin', () => {
     await flush();
 
     expect(errorSpy).toHaveBeenCalled();
+  });
+});
+
+describe('changes inside objects and arrays (deep, the default)', () => {
+  type Todo = { title: string; done: boolean };
+  type Board = { name: string; todos: Todo[] };
+  const board = (): Board => ({ name: 'Week', todos: [{ title: 'Gym', done: false }] });
+
+  it('saves a nested change and updates other refs on the same key', async () => {
+    const storage = memoryStorage();
+    await storage.set('board', board());
+    const { result } = mount(
+      () => ({ a: useStorage<Board>('board', board()), b: useStorage<Board>('board', board()) }),
+      storage
+    );
+    await flush();
+
+    result.a.value.todos[0].done = true;
+    result.a.value.todos.push({ title: 'Read', done: false });
+    await flush();
+
+    expect(await storage.get('board')).toEqual({
+      name: 'Week',
+      todos: [
+        { title: 'Gym', done: true },
+        { title: 'Read', done: false },
+      ],
+    });
+    expect(result.b.value.todos).toHaveLength(2);
+    expect(result.b.value.todos[0].done).toBe(true);
+  });
+
+  it('writes once for several changes in the same tick', async () => {
+    const storage = memoryStorage();
+    const { result } = mount(() => useStorage<Board>('board', board()), storage);
+    await flush();
+    const setSpy = vi.spyOn(storage, 'set');
+
+    result.value.name = 'Next week';
+    result.value.todos[0].done = true;
+    result.value.todos.push({ title: 'Read', done: false });
+    await flush();
+
+    expect(setSpy).toHaveBeenCalledTimes(1);
+    expect((await storage.get<Board>('board'))!.todos).toHaveLength(2);
+  });
+
+  it('never changes the shared stored object in place', async () => {
+    const storage = memoryStorage();
+    await storage.set('board', board());
+    const { result } = mount(() => useStorage<Board>('board', board()), storage);
+    await flush();
+    const binding = getStorageBinding<Board>(storage, 'board');
+    const before = binding.getSnapshot().value;
+
+    result.value.todos[0].done = true;
+
+    // Not saved yet, and the cached snapshot other components read is untouched.
+    expect(before!.todos[0].done).toBe(false);
+    expect(binding.getSnapshot().value!.todos[0].done).toBe(false);
+    await flush();
+    expect(binding.getSnapshot().value!.todos[0].done).toBe(true);
+    expect(before!.todos[0].done).toBe(false);
+  });
+
+  it('saves the change to the old key when the key changes in the same tick', async () => {
+    const storage = memoryStorage();
+    await storage.set('board:a', { name: 'A', todos: [] });
+    await storage.set('board:b', { name: 'B', todos: [] });
+    const id = ref('a');
+    const { result } = mount(() => useStorage<Board>(() => `board:${id.value}`, board()), storage);
+    await flush();
+
+    result.value.name = 'A edited';
+    id.value = 'b';
+    await nextTick();
+    await flush();
+
+    expect((await storage.get<Board>('board:a'))!.name).toBe('A edited');
+    expect((await storage.get<Board>('board:b'))!.name).toBe('B');
+    expect(result.value.name).toBe('B');
+  });
+
+  it('takes changes made elsewhere, as a fresh copy', async () => {
+    const storage = memoryStorage();
+    const { result } = mount(() => useStorage<Board>('board', board()), storage);
+    await flush();
+
+    const incoming = { name: 'From another tab', todos: [] };
+    await storage.set('board', incoming);
+    expect(result.value.name).toBe('From another tab');
+
+    result.value.name = 'Changed here';
+    expect(incoming.name).toBe('From another tab');
+  });
+
+  it('copies Date, Map and Set values', async () => {
+    const storage = memoryStorage();
+    const value = { at: new Date(0), tags: new Set(['a']), counts: new Map([['x', 1]]) };
+    const { result } = mount(() => useStorage('misc', value), storage);
+    await flush();
+
+    result.value.tags.add('b');
+    result.value.counts.set('x', 2);
+    await flush();
+
+    const binding = getStorageBinding<typeof value>(storage, 'misc');
+    expect([...binding.getSnapshot().value!.tags]).toEqual(['a', 'b']);
+    expect(binding.getSnapshot().value!.counts.get('x')).toBe(2);
+    expect(binding.getSnapshot().value!.at).toBeInstanceOf(Date);
+    expect([...value.tags]).toEqual(['a']); // the default is never changed
+  });
+
+  it('with deep: false, only assignment saves', async () => {
+    const storage = memoryStorage();
+    await storage.set('board', board());
+    const { result } = mount(() => useStorage<Board>('board', board(), { deep: false }), storage);
+    await flush();
+    const setSpy = vi.spyOn(storage, 'set');
+
+    result.value.todos[0].done = true;
+    await flush();
+    expect(setSpy).not.toHaveBeenCalled();
+
+    result.value = { ...result.value, name: 'Replaced' };
+    await flush();
+    expect(setSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('useStorageState: set() with an updater sees unsaved changes and gets a copy', async () => {
+    const storage = memoryStorage();
+    const { result } = mount(() => useStorageState<Board>('board', board()), storage);
+    await flush();
+    const binding = getStorageBinding<Board>(storage, 'board');
+
+    result.value.value.name = 'Edited';
+    await result.set((prev) => {
+      prev.todos.push({ title: 'Read', done: false });
+      return prev;
+    });
+
+    const saved = await storage.get<Board>('board');
+    expect(saved!.name).toBe('Edited');
+    expect(saved!.todos).toHaveLength(2);
+    expect(result.value.value.todos).toHaveLength(2);
+    expect(binding.getSnapshot().value).not.toBe(result.value.value);
+  });
+
+  it('useStorageState: the value supports nested changes too', async () => {
+    const storage = memoryStorage();
+    const { result } = mount(() => useStorageState<Board>('board', board()), storage);
+    await flush();
+
+    result.value.value.todos[0].title = 'Gym · Upper A';
+    await flush();
+
+    expect((await storage.get<Board>('board'))!.todos[0].title).toBe('Gym · Upper A');
   });
 });
