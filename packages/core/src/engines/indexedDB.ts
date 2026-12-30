@@ -6,6 +6,17 @@ const DB_NAME = 'StorageLib';
 const STORE_NAME = 'keyval';
 const DB_VERSION = 1;
 
+// A request can succeed and its transaction still abort (a full quota is reported at
+// commit time), so a write only counts once the transaction is complete.
+function settle(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => {
+      reject(transaction.error ?? new DOMException('IndexedDB transaction aborted', 'AbortError'));
+    };
+  });
+}
+
 export class IndexedDBEngine extends BaseStorageEngine {
   readonly name: StorageEngine = 'indexedDB';
   private dbPromise: Promise<IDBDatabase> | null = null;
@@ -59,25 +70,11 @@ export class IndexedDBEngine extends BaseStorageEngine {
   ): Promise<T> {
     const db = await this.getDB();
 
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, mode);
-      const store = transaction.objectStore(STORE_NAME);
-      const request = callback(store);
-
-      request.onsuccess = () => {
-        resolve(request.result);
-      };
-
-      request.onerror = () => {
-        reject(
-          new StorageError(
-            'IndexedDB operation failed',
-            StorageErrorCode.OPERATION_FAILED,
-            request.error || undefined
-          )
-        );
-      };
-    });
+    const transaction = db.transaction(STORE_NAME, mode);
+    const committed = settle(transaction);
+    const request = callback(transaction.objectStore(STORE_NAME));
+    await committed;
+    return request.result;
   }
 
   async getItem(key: string): Promise<string | null> {
@@ -165,58 +162,30 @@ export class IndexedDBEngine extends BaseStorageEngine {
   override async getMany(keys: string[]): Promise<Map<string, string | null>> {
     const db = await this.getDB();
     const transaction = db.transaction(STORE_NAME, 'readonly');
+    const committed = settle(transaction);
     const store = transaction.objectStore(STORE_NAME);
-    const results = new Map<string, string | null>();
+    const requests = keys.map((key) => [key, store.get(key)] as const);
+    await committed;
 
-    await Promise.all(
-      keys.map(
-        (key) =>
-          new Promise<void>((resolve, reject) => {
-            const request = store.get(key);
-            request.onsuccess = () => {
-              results.set(key, request.result ?? null);
-              resolve();
-            };
-            request.onerror = () => reject(request.error);
-          })
-      )
-    );
-
-    return results;
+    return new Map(requests.map(([key, request]) => [key, request.result ?? null]));
   }
 
   override async setMany(entries: Map<string, string>): Promise<void> {
     const db = await this.getDB();
     const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const committed = settle(transaction);
     const store = transaction.objectStore(STORE_NAME);
-
-    await Promise.all(
-      Array.from(entries.entries()).map(
-        ([key, value]) =>
-          new Promise<void>((resolve, reject) => {
-            const request = store.put(value, key);
-            request.onsuccess = () => resolve();
-            request.onerror = () => reject(request.error);
-          })
-      )
-    );
+    for (const [key, value] of entries) store.put(value, key);
+    await committed;
   }
 
   override async removeMany(keys: string[]): Promise<void> {
     const db = await this.getDB();
     const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const committed = settle(transaction);
     const store = transaction.objectStore(STORE_NAME);
-
-    await Promise.all(
-      keys.map(
-        (key) =>
-          new Promise<void>((resolve, reject) => {
-            const request = store.delete(key);
-            request.onsuccess = () => resolve();
-            request.onerror = () => reject(request.error);
-          })
-      )
-    );
+    for (const key of keys) store.delete(key);
+    await committed;
   }
 
   async close(): Promise<void> {

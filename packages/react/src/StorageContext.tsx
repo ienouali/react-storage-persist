@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactElement, type ReactNode } from 'react';
 import { createStorage, getDefaultStorage } from '@storage-persist/core';
 import type { Storage } from '@storage-persist/core';
 import type { StorageConfig } from '@storage-persist/core';
@@ -10,7 +10,7 @@ export interface StorageProviderProps {
   children: ReactNode;
 }
 
-export function StorageProvider({ config, children }: StorageProviderProps): JSX.Element {
+export function StorageProvider({ config, children }: StorageProviderProps): ReactElement {
   const storage = useMemo(() => createStorage(config), []);
 
   return <StorageContext.Provider value={storage}>{children}</StorageContext.Provider>;
