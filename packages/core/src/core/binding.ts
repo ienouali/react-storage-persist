@@ -21,6 +21,11 @@ export interface StorageBinding<T> {
 
 const NOT_FOUND = Symbol('not-found');
 
+interface Write {
+  removed: boolean;
+  value: unknown;
+}
+
 const bindingsByStorage = new WeakMap<Storage, Map<string, StorageBinding<any>>>();
 
 /**
@@ -72,7 +77,32 @@ function createBinding<T>(
     listeners.forEach((listener) => listener());
   };
 
+  // This binding's writes that are still being saved, oldest first. When one finishes,
+  // storage emits its value; if a newer local change exists by then, that event is stale.
+  const inFlight: Write[] = [];
+
+  const track = (write: Write) => {
+    inFlight.push(write);
+    return () => {
+      const index = inFlight.indexOf(write);
+      if (index !== -1) inFlight.splice(index, 1);
+    };
+  };
+
+  const isStaleEcho = (event: StorageChangeEvent) => {
+    const latest = inFlight[inFlight.length - 1];
+    return inFlight.some(
+      (write) =>
+        write !== latest &&
+        (event.type === 'remove'
+          ? write.removed
+          : !write.removed && Object.is(write.value, event.newValue))
+    );
+  };
+
   const handleEvent = (event: StorageChangeEvent) => {
+    if ((event.type === 'set' || event.type === 'remove') && isStaleEcho(event)) return;
+
     if (event.type === 'set') {
       version++;
       update({ status: 'ready', hasValue: true, value: event.newValue as T, error: null });
@@ -132,18 +162,26 @@ function createBinding<T>(
     set: async (value, options) => {
       version++;
       update({ status: 'ready', hasValue: true, value, error: null });
+      const done = track({ removed: false, value });
       try {
         await storage.set(key, value, options);
       } catch (error) {
         update({ error });
         throw error;
+      } finally {
+        done();
       }
     },
 
     remove: async () => {
       version++;
       update({ status: 'ready', hasValue: false, value: undefined, error: null });
-      await storage.remove(key);
+      const done = track({ removed: true, value: undefined });
+      try {
+        await storage.remove(key);
+      } finally {
+        done();
+      }
     },
 
     refresh: async () => {
