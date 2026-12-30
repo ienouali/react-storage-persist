@@ -9,6 +9,7 @@
   },
   "changesets": [
     "fast-typing-stale-writes",
+    "indexeddb-commit-and-react-types",
     "indexeddb-in-workers",
     "shared-binding-layer",
     "split-into-scoped-packages",
