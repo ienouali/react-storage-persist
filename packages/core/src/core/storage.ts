@@ -245,10 +245,10 @@ export class Storage {
    */
   destroy(): void {
     if (this.cleanupInterval) {
-      window.clearInterval(this.cleanupInterval);
+      clearInterval(this.cleanupInterval);
       this.cleanupInterval = null;
     }
-    if (this.syncHandler) {
+    if (this.syncHandler && typeof window !== 'undefined') {
       window.removeEventListener('storage', this.syncHandler);
       this.syncHandler = null;
     }
@@ -300,6 +300,9 @@ export class Storage {
       const engine = createEngine(engineType);
       if (engine.isAvailable()) {
         this.log('using fallback engine', engineType);
+        if (engineType === 'memory' && this.config.engine !== 'memory') {
+          warnMemoryFallback(this.config.engine);
+        }
         return engine;
       }
     }
@@ -462,7 +465,7 @@ export class Storage {
   }
 
   private setupCleanup(): void {
-    this.cleanupInterval = window.setInterval(
+    this.cleanupInterval = setInterval(
       async () => {
         try {
           const keys = await this.keys();
@@ -476,17 +479,18 @@ export class Storage {
       },
       5 * 60 * 1000
     );
+    // On a server this timer must not keep the process alive.
+    (this.cleanupInterval as { unref?: () => void }).unref?.();
   }
 
   private setupSync(): void {
-    if (typeof window === 'undefined') return;
-
     if (this.engine.name === 'indexedDB') {
       this.setupChannel();
       return;
     }
-    // Only Web Storage fires cross-tab `storage` events.
+    // Only Web Storage fires cross-tab `storage` events, and only on window.
     if (this.engine.name !== 'localStorage' && this.engine.name !== 'sessionStorage') return;
+    if (typeof window === 'undefined') return;
 
     this.syncHandler = (event: StorageEvent) => {
       void this.handleExternalChange(event);
@@ -570,6 +574,24 @@ export class Storage {
     if (this.isExpired(item)) return null;
     return { value: await this.runAfterGet(key, item.value) };
   }
+}
+
+let warnedMemoryFallback = false;
+
+// Data kept in memory is gone on reload, so say it once, even without debug.
+// Not on a server: there, falling back to memory is expected on every render.
+function warnMemoryFallback(engine: string): void {
+  if (warnedMemoryFallback) return;
+  const isBrowser =
+    typeof window !== 'undefined' ||
+    typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
+  if (!isBrowser) return;
+
+  warnedMemoryFallback = true;
+  console.warn(
+    `[storage-persist] ${engine} is not available here, so data is kept in memory and will be lost on reload. ` +
+      `Set engine: 'memory' if that is what you want.`
+  );
 }
 
 interface ChannelMessage {

@@ -12,7 +12,8 @@ export class IndexedDBEngine extends BaseStorageEngine {
 
   isAvailable(): boolean {
     try {
-      return typeof window !== 'undefined' && 'indexedDB' in window && indexedDB !== null;
+      // globalThis, not window: workers and service workers have indexedDB but no window.
+      return typeof globalThis.indexedDB !== 'undefined' && globalThis.indexedDB !== null;
     } catch {
       return false;
     }
@@ -24,7 +25,7 @@ export class IndexedDBEngine extends BaseStorageEngine {
     }
 
     this.dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      const request = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
 
       request.onerror = () => {
         reject(
