@@ -8,6 +8,8 @@
     "@storage-persist/vue": "1.0.0"
   },
   "changesets": [
+    "fast-typing-stale-writes",
+    "indexeddb-in-workers",
     "shared-binding-layer",
     "split-into-scoped-packages",
     "vue-composables",
